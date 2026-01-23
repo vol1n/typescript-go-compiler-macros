@@ -66,6 +66,8 @@ hello!("world");
 ```sh
 go build -o tsgo-with-macros ./typescript-go/cmd/tsgo 
 ./tsgo-with-macros index.ts --outDir ./dist
+cat ./dist/index.js
+> console.log("hello world");
 node ./dist/index.js
 > hello world
 ```
