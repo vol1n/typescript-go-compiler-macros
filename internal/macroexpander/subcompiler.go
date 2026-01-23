@@ -55,9 +55,7 @@ func typescriptAstModule() string {
 	sb.WriteString("exports.SyntaxKind = {")
 	for kind := ast.KindUnknown; kind < ast.KindCount; kind++ {
 		name := kind.String()
-		if strings.HasPrefix(name, "Kind") {
-			name = name[4:] // Strip "Kind" prefix
-		}
+		strings.TrimPrefix(name, "Kind")
 		sb.WriteString(fmt.Sprintf("%q: %d,", name, kind))
 	}
 	sb.WriteString("};")
@@ -67,8 +65,6 @@ func typescriptAstModule() string {
 func buildGojaProgram(ctx context.Context, modules map[string]string) (*goja.Program, error) {
 	modules["@typescript/ast"] = typescriptAstModule()
 	bundle := bundleModules(modules)
-
-	fmt.Printf("bundled %s\n\n", bundle)
 
 	return goja.Compile("macros", bundle, true)
 }
