@@ -12,7 +12,7 @@ It is not production ready, but it is cool.
     - compiles `.macro.ts` files to JavaScript and loads them into the `goja` JS runtime
 - A Go/JS TypeScript AST node codec
     - Uses `goja` proxies to avoid expensive AST serialization
-    - Deserializes JavaScript (i.e. JSON AST) back into Go structs
+    - Deserializes JavaScript (i.e. JSON) AST back into Go structs
 - Emits valid JavaScript
 
 ## Example
