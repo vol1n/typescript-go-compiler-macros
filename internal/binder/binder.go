@@ -578,6 +578,7 @@ func (b *Binder) finishFlowLabel(label *ast.FlowLabel) *ast.FlowNode {
 }
 
 func (b *Binder) bind(node *ast.Node) bool {
+	// fmt.Printf("node kind %+v\n\n", node.Kind)
 	if node == nil {
 		return false
 	}
@@ -602,8 +603,10 @@ func (b *Binder) bind(node *ast.Node) bool {
 	//
 	// However, not all symbols will end up in any of these tables. 'Anonymous' symbols
 	// (like TypeLiterals for example) will not be put in any table.
+
 	switch node.Kind {
 	case ast.KindIdentifier:
+
 		node.AsIdentifier().FlowNode = b.currentFlow
 		b.checkContextualIdentifier(node)
 	case ast.KindThisKeyword, ast.KindSuperKeyword:
@@ -1165,6 +1168,7 @@ func (b *Binder) bindParameter(node *ast.Node) {
 		flags := ast.SymbolFlagsProperty | core.IfElse(decl.QuestionToken != nil, ast.SymbolFlagsOptional, ast.SymbolFlagsNone)
 		b.declareSymbol(ast.GetMembers(classDeclaration.Symbol()), classDeclaration.Symbol(), node, flags, ast.SymbolFlagsPropertyExcludes)
 	}
+
 }
 
 func (b *Binder) bindFunctionDeclaration(node *ast.Node) {

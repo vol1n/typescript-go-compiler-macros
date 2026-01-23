@@ -132,6 +132,11 @@ func (p *Program) GetBindDiagnostics(ctx context.Context, file *ast.SourceFile) 
 	return p.program.GetBindDiagnostics(ctx, file)
 }
 
+func (p *Program) GetMacroExpansionDiagnostics(ctx context.Context, file *ast.SourceFile) []*ast.Diagnostic {
+	p.panicIfNoProgram("GetMacroExpansionDiagnostics")
+	return p.program.GetMacroExpansionDiagnostics(ctx, file)
+}
+
 // GetOptionsDiagnostics implements compiler.AnyProgram interface.
 func (p *Program) GetOptionsDiagnostics(ctx context.Context) []*ast.Diagnostic {
 	p.panicIfNoProgram("GetOptionsDiagnostics")

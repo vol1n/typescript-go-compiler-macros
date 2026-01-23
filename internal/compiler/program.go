@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -13,17 +14,20 @@ import (
 	"github.com/go-json-experiment/json"
 	"github.com/microsoft/typescript-go/internal/ast"
 	"github.com/microsoft/typescript-go/internal/binder"
+	"github.com/microsoft/typescript-go/internal/bundled"
 	"github.com/microsoft/typescript-go/internal/checker"
 	"github.com/microsoft/typescript-go/internal/collections"
 	"github.com/microsoft/typescript-go/internal/core"
 	"github.com/microsoft/typescript-go/internal/diagnostics"
 	"github.com/microsoft/typescript-go/internal/locale"
+	"github.com/microsoft/typescript-go/internal/macroexpander"
 	"github.com/microsoft/typescript-go/internal/module"
 	"github.com/microsoft/typescript-go/internal/modulespecifiers"
 	"github.com/microsoft/typescript-go/internal/outputpaths"
 	"github.com/microsoft/typescript-go/internal/packagejson"
 	"github.com/microsoft/typescript-go/internal/parser"
 	"github.com/microsoft/typescript-go/internal/printer"
+	"github.com/microsoft/typescript-go/internal/repo"
 	"github.com/microsoft/typescript-go/internal/scanner"
 	"github.com/microsoft/typescript-go/internal/sourcemap"
 	"github.com/microsoft/typescript-go/internal/symlinks"
@@ -64,8 +68,9 @@ type Program struct {
 	programDiagnostics         []*ast.Diagnostic
 	hasEmitBlockingDiagnostics collections.Set[tspath.Path]
 
-	sourceFilesToEmitOnce sync.Once
-	sourceFilesToEmit     []*ast.SourceFile
+	sourceFilesToEmitMu    sync.RWMutex
+	sourceFilesToEmit      []*ast.SourceFile
+	sourceFilesToEmitValid bool
 
 	// Cached unresolved imports for ATA
 	unresolvedImportsOnce sync.Once
@@ -81,6 +86,10 @@ type Program struct {
 	// Used by workspace/symbol
 	hasTSFileOnce sync.Once
 	hasTSFile     bool
+
+	macroExpansionContextOnce sync.Once
+	macroExpansionContext     *macroexpander.MacroExpansionContext
+	macroExpansionContextErr  error
 }
 
 // FileExists implements checker.Program.
@@ -375,6 +384,30 @@ func (p *Program) SingleThreaded() bool {
 	return p.opts.SingleThreaded.DefaultIfUnknown(p.Options().SingleThreaded).IsTrue()
 }
 
+func (p *Program) MacroExpandSourceFiles(macroCtx *macroexpander.MacroExpansionContext) {
+	wg := core.NewWorkGroup(p.SingleThreaded())
+	expanded := make([]*ast.SourceFile, len(p.files))
+
+	for i, file := range p.files {
+		wg.Queue(func() {
+			expanded[i] = macroexpander.MacroExpandSourceFile(macroCtx, file)
+		})
+	}
+	wg.RunAndWait()
+
+	for i, file := range p.files {
+		if expanded[i] != file {
+			p.files[i] = expanded[i]
+			p.filesByPath[file.Path()] = expanded[i]
+		}
+	}
+
+	// Invalidate the sourceFilesToEmit cache since files have changed
+	p.sourceFilesToEmitMu.Lock()
+	p.sourceFilesToEmitValid = false
+	p.sourceFilesToEmitMu.Unlock()
+}
+
 func (p *Program) BindSourceFiles() {
 	wg := core.NewWorkGroup(p.SingleThreaded())
 	for _, file := range p.files {
@@ -465,6 +498,95 @@ func (p *Program) GetSyntacticDiagnostics(ctx context.Context, sourceFile *ast.S
 	})
 }
 
+func (p *Program) createMacroProgram(files []string) *Program {
+	rootPath := tspath.NormalizeSlashes(filepath.Join(repo.TypeScriptSubmodulePath(), "src", "compiler"))
+	fs := p.Host().FS()
+	host := NewCompilerHost(rootPath, fs, bundled.LibPath(), nil, nil)
+	opts := core.CompilerOptions{
+		Module: core.ModuleKindCommonJS,
+	}
+	commandLineOpts := &tsoptions.ParsedCommandLine{
+		ParsedConfig: &core.ParsedOptions{
+			FileNames:       files,
+			CompilerOptions: &opts,
+		},
+	}
+	programOpts := ProgramOptions{
+		Host:   host,
+		Config: commandLineOpts,
+	}
+	return NewProgram(programOpts)
+}
+
+func compileMacroProgram(ctx context.Context, p *Program) map[string]string {
+	p.GetSemanticDiagnostics(ctx, nil) // nil = all files
+	modules := make(map[string]string)
+	opts := EmitOptions{
+		TargetSourceFile: nil,
+		EmitOnly:         EmitOnlyJs,
+		WriteFile: func(fileName string, text string, writeByteOrderMark bool, data *WriteFileData) error {
+			modules[fileName] = text
+			return nil
+		},
+	}
+	p.Emit(ctx, opts)
+	return modules
+}
+
+func (p *Program) getMacroExpansionContext(ctx context.Context) (*macroexpander.MacroExpansionContext, error) {
+
+	p.macroExpansionContextOnce.Do(func() {
+		macroFilePaths := make(map[string]bool)
+		importToResolvedName := make(map[macroexpander.ImportMapKey]string)
+		for _, file := range p.files {
+			for _, specifier := range file.MacroImports() {
+				fileName := file.FileName()
+				specifier := specifier.Text()
+				resolved, _ := p.resolver.ResolveModuleName(
+					specifier, // "./foo.macro"
+					fileName,  // containing file for resolution context
+					core.ModuleKindESNext,
+					nil,
+				)
+				// Convert .ts/.tsx to .js for the compiled module lookup
+				outputFileName := tspath.ChangeExtension(resolved.ResolvedFileName, ".js")
+				importToResolvedName[macroexpander.ImportMapKey{FileName: fileName, Specifier: specifier}] = outputFileName
+				if resolved.IsResolved() {
+					macroFilePaths[resolved.ResolvedFileName] = true // dedupe
+				}
+			}
+		}
+
+		resolvedFiles := make([]string, 0, len(macroFilePaths))
+		for k := range macroFilePaths {
+			resolvedFiles = append(resolvedFiles, k)
+		}
+		macroProgram := p.createMacroProgram(resolvedFiles)
+		compiled := compileMacroProgram(ctx, macroProgram)
+
+		p.macroExpansionContext, p.macroExpansionContextErr = macroexpander.NewMacroExpansionContext(ctx, compiled, importToResolvedName)
+	})
+	return p.macroExpansionContext, p.macroExpansionContextErr
+}
+
+func (p *Program) GetMacroExpansionDiagnostics(ctx context.Context, sourceFile *ast.SourceFile) []*ast.Diagnostic {
+	macroExpansionContext, err := p.getMacroExpansionContext(ctx)
+	if err != nil {
+		// TODO: diagnostic
+		panic("%+v")
+	}
+	if sourceFile != nil {
+		macroexpander.MacroExpandSourceFile(macroExpansionContext, sourceFile)
+	} else {
+		p.MacroExpandSourceFiles(macroExpansionContext)
+	}
+
+	diags := p.collectDiagnostics(ctx, sourceFile, false, func(_ context.Context, file *ast.SourceFile) []*ast.Diagnostic {
+		return file.MacroExpansionDiagnostics()
+	})
+	return diags
+}
+
 func (p *Program) GetBindDiagnostics(ctx context.Context, sourceFile *ast.SourceFile) []*ast.Diagnostic {
 	if sourceFile != nil {
 		binder.BindSourceFile(sourceFile)
@@ -538,9 +660,23 @@ func (p *Program) canIncludeBindAndCheckDiagnostics(sourceFile *ast.SourceFile) 
 
 func (p *Program) getSourceFilesToEmit(targetSourceFile *ast.SourceFile, forceDtsEmit bool) []*ast.SourceFile {
 	if targetSourceFile == nil && !forceDtsEmit {
-		p.sourceFilesToEmitOnce.Do(func() {
+		// Check if cache is valid (read lock)
+		p.sourceFilesToEmitMu.RLock()
+		if p.sourceFilesToEmitValid {
+			result := p.sourceFilesToEmit
+			p.sourceFilesToEmitMu.RUnlock()
+			return result
+		}
+		p.sourceFilesToEmitMu.RUnlock()
+
+		// Cache miss - compute and store (write lock)
+		p.sourceFilesToEmitMu.Lock()
+		defer p.sourceFilesToEmitMu.Unlock()
+		// Double-check after acquiring write lock
+		if !p.sourceFilesToEmitValid {
 			p.sourceFilesToEmit = getSourceFilesToEmit(p, nil, false)
-		})
+			p.sourceFilesToEmitValid = true
+		}
 		return p.sourceFilesToEmit
 	}
 	return getSourceFilesToEmit(p, targetSourceFile, forceDtsEmit)
@@ -1475,6 +1611,7 @@ type ProgramLike interface {
 	GetSourceFiles() []*ast.SourceFile
 	GetConfigFileParsingDiagnostics() []*ast.Diagnostic
 	GetSyntacticDiagnostics(ctx context.Context, file *ast.SourceFile) []*ast.Diagnostic
+	GetMacroExpansionDiagnostics(ctx context.Context, file *ast.SourceFile) []*ast.Diagnostic
 	GetBindDiagnostics(ctx context.Context, file *ast.SourceFile) []*ast.Diagnostic
 	GetOptionsDiagnostics(ctx context.Context) []*ast.Diagnostic
 	GetProgramDiagnostics() []*ast.Diagnostic
@@ -1499,6 +1636,7 @@ func HandleNoEmitOnError(ctx context.Context, program ProgramLike, file *ast.Sou
 		file,
 		true,
 		program.GetBindDiagnostics,
+		program.GetMacroExpansionDiagnostics,
 		program.GetSemanticDiagnostics,
 	)
 	if len(diagnostics) == 0 {
@@ -1515,6 +1653,7 @@ func GetDiagnosticsOfAnyProgram(
 	program ProgramLike,
 	file *ast.SourceFile,
 	skipNoEmitCheckForDtsDiagnostics bool,
+	getMacroExpansionDiagnostics func(context.Context, *ast.SourceFile) []*ast.Diagnostic,
 	getBindDiagnostics func(context.Context, *ast.SourceFile) []*ast.Diagnostic,
 	getSemanticDiagnostics func(context.Context, *ast.SourceFile) []*ast.Diagnostic,
 ) []*ast.Diagnostic {
@@ -1525,6 +1664,7 @@ func GetDiagnosticsOfAnyProgram(
 	allDiagnostics = append(allDiagnostics, program.GetProgramDiagnostics()...)
 
 	if len(allDiagnostics) == configFileParsingDiagnosticsLength {
+		getMacroExpansionDiagnostics(ctx, file)
 		// Options diagnostics include global diagnostics (even though we collect them separately),
 		// and global diagnostics create checkers, which then bind all of the files. Do this binding
 		// early so we can track the time.

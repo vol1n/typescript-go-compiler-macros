@@ -492,6 +492,7 @@ func getContainingNodeArray(node *ast.Node) *ast.NodeList {
 	case ast.KindArrayLiteralExpression, ast.KindTupleType, ast.KindNamedImports, ast.KindNamedExports:
 		return parent.ElementList()
 	case ast.KindCommaListExpression:
+		fmt.Printf("printer/utilities.go\n\n")
 		panic("not implemented")
 	case ast.KindObjectLiteralExpression, ast.KindJsxAttributes:
 		return parent.PropertyList()

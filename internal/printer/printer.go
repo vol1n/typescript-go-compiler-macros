@@ -4309,6 +4309,7 @@ func (p *Printer) emitEnumMemberNode(node *ast.EnumMemberNode) {
 
 func (p *Printer) emitJSDocNode(node *ast.Node) {
 	// !!!
+	fmt.Printf("printer/printer.go\n\n")
 	panic("not implemented")
 }
 

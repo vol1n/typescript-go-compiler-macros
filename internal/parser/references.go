@@ -22,7 +22,8 @@ func collectExternalModuleReferences(file *ast.SourceFile) {
 }
 
 func collectModuleReferences(file *ast.SourceFile, node *ast.Statement, inAmbientModule bool) {
-	if ast.IsAnyImportOrReExport(node) {
+	isMacroImport := ast.IsMacroImportSyntax(node)
+	if ast.IsAnyImportOrReExport(node) || isMacroImport {
 		moduleNameExpr := ast.GetExternalModuleName(node)
 		// TypeScript 1.0 spec (April 2014): 12.1.6
 		// An ExternalImportDeclaration in an AmbientExternalModuleDeclaration may reference other external modules
@@ -30,7 +31,13 @@ func collectModuleReferences(file *ast.SourceFile, node *ast.Statement, inAmbien
 		if moduleNameExpr != nil && ast.IsStringLiteral(moduleNameExpr) {
 			moduleName := moduleNameExpr.Text()
 			if moduleName != "" && (!inAmbientModule || !tspath.IsExternalModuleNameRelative(moduleName)) {
-				ast.SetImportsOfSourceFile(file, append(file.Imports(), moduleNameExpr))
+				if isMacroImport {
+					ast.SetMacroImportsOfSourceFile(file, append(file.MacroImports(), moduleNameExpr))
+					// probably don't do the other side effects here?
+					return
+				} else {
+					ast.SetImportsOfSourceFile(file, append(file.Imports(), moduleNameExpr))
+				}
 				// !!! removed `&& p.currentNodeModulesDepth == 0`
 				if file.UsesUriStyleNodeCoreModules != core.TSTrue && !file.IsDeclarationFile {
 					if strings.HasPrefix(moduleName, "node:") && !core.ExclusivelyPrefixedNodeCoreModules[moduleName] {

@@ -50,56 +50,57 @@ func visitModifiers(v Visitor, modifiers *ModifierList) bool {
 // NodeFactory
 
 type NodeFactory struct {
-	hooks                             NodeFactoryHooks
-	arrayTypeNodePool                 core.Pool[ArrayTypeNode]
-	binaryExpressionPool              core.Pool[BinaryExpression]
-	blockPool                         core.Pool[Block]
-	callExpressionPool                core.Pool[CallExpression]
-	conditionalExpressionPool         core.Pool[ConditionalExpression]
-	constructSignatureDeclarationPool core.Pool[ConstructSignatureDeclaration]
-	elementAccessExpressionPool       core.Pool[ElementAccessExpression]
-	expressionStatementPool           core.Pool[ExpressionStatement]
-	expressionWithTypeArgumentsPool   core.Pool[ExpressionWithTypeArguments]
-	functionDeclarationPool           core.Pool[FunctionDeclaration]
-	functionTypeNodePool              core.Pool[FunctionTypeNode]
-	heritageClausePool                core.Pool[HeritageClause]
-	identifierPool                    core.Pool[Identifier]
-	ifStatementPool                   core.Pool[IfStatement]
-	importSpecifierPool               core.Pool[ImportSpecifier]
-	indexedAccessTypeNodePool         core.Pool[IndexedAccessTypeNode]
-	interfaceDeclarationPool          core.Pool[InterfaceDeclaration]
-	intersectionTypeNodePool          core.Pool[IntersectionTypeNode]
-	jsdocDeprecatedTagPool            core.Pool[JSDocDeprecatedTag]
-	jsdocParameterOrPropertyTagPool   core.Pool[JSDocParameterOrPropertyTag]
-	jsdocPool                         core.Pool[JSDoc]
-	jsdocTextPool                     core.Pool[JSDocText]
-	jsdocUnknownTagPool               core.Pool[JSDocUnknownTag]
-	keywordExpressionPool             core.Pool[KeywordExpression]
-	keywordTypeNodePool               core.Pool[KeywordTypeNode]
-	literalTypeNodePool               core.Pool[LiteralTypeNode]
-	methodSignatureDeclarationPool    core.Pool[MethodSignatureDeclaration]
-	modifierListPool                  core.Pool[ModifierList]
-	nodeListPool                      core.Pool[NodeList]
-	numericLiteralPool                core.Pool[NumericLiteral]
-	parameterDeclarationPool          core.Pool[ParameterDeclaration]
-	parenthesizedExpressionPool       core.Pool[ParenthesizedExpression]
-	parenthesizedTypeNodePool         core.Pool[ParenthesizedTypeNode]
-	prefixUnaryExpressionPool         core.Pool[PrefixUnaryExpression]
-	propertyAccessExpressionPool      core.Pool[PropertyAccessExpression]
-	propertyAssignmentPool            core.Pool[PropertyAssignment]
-	propertySignatureDeclarationPool  core.Pool[PropertySignatureDeclaration]
-	returnStatementPool               core.Pool[ReturnStatement]
-	stringLiteralPool                 core.Pool[StringLiteral]
-	tokenPool                         core.Pool[Token]
-	typeAliasDeclarationPool          core.Pool[TypeAliasDeclaration]
-	typeLiteralNodePool               core.Pool[TypeLiteralNode]
-	typeOperatorNodePool              core.Pool[TypeOperatorNode]
-	typeParameterDeclarationPool      core.Pool[TypeParameterDeclaration]
-	typeReferenceNodePool             core.Pool[TypeReferenceNode]
-	unionTypeNodePool                 core.Pool[UnionTypeNode]
-	variableDeclarationListPool       core.Pool[VariableDeclarationList]
-	variableDeclarationPool           core.Pool[VariableDeclaration]
-	variableStatementPool             core.Pool[VariableStatement]
+	hooks                               NodeFactoryHooks
+	arrayTypeNodePool                   core.Pool[ArrayTypeNode]
+	binaryExpressionPool                core.Pool[BinaryExpression]
+	blockPool                           core.Pool[Block]
+	callExpressionPool                  core.Pool[CallExpression]
+	callFreestandingMacroExpressionPool core.Pool[CallFreestandingMacroExpression]
+	conditionalExpressionPool           core.Pool[ConditionalExpression]
+	constructSignatureDeclarationPool   core.Pool[ConstructSignatureDeclaration]
+	elementAccessExpressionPool         core.Pool[ElementAccessExpression]
+	expressionStatementPool             core.Pool[ExpressionStatement]
+	expressionWithTypeArgumentsPool     core.Pool[ExpressionWithTypeArguments]
+	functionDeclarationPool             core.Pool[FunctionDeclaration]
+	functionTypeNodePool                core.Pool[FunctionTypeNode]
+	heritageClausePool                  core.Pool[HeritageClause]
+	identifierPool                      core.Pool[Identifier]
+	ifStatementPool                     core.Pool[IfStatement]
+	importSpecifierPool                 core.Pool[ImportSpecifier]
+	indexedAccessTypeNodePool           core.Pool[IndexedAccessTypeNode]
+	interfaceDeclarationPool            core.Pool[InterfaceDeclaration]
+	intersectionTypeNodePool            core.Pool[IntersectionTypeNode]
+	jsdocDeprecatedTagPool              core.Pool[JSDocDeprecatedTag]
+	jsdocParameterOrPropertyTagPool     core.Pool[JSDocParameterOrPropertyTag]
+	jsdocPool                           core.Pool[JSDoc]
+	jsdocTextPool                       core.Pool[JSDocText]
+	jsdocUnknownTagPool                 core.Pool[JSDocUnknownTag]
+	keywordExpressionPool               core.Pool[KeywordExpression]
+	keywordTypeNodePool                 core.Pool[KeywordTypeNode]
+	literalTypeNodePool                 core.Pool[LiteralTypeNode]
+	methodSignatureDeclarationPool      core.Pool[MethodSignatureDeclaration]
+	modifierListPool                    core.Pool[ModifierList]
+	nodeListPool                        core.Pool[NodeList]
+	numericLiteralPool                  core.Pool[NumericLiteral]
+	parameterDeclarationPool            core.Pool[ParameterDeclaration]
+	parenthesizedExpressionPool         core.Pool[ParenthesizedExpression]
+	parenthesizedTypeNodePool           core.Pool[ParenthesizedTypeNode]
+	prefixUnaryExpressionPool           core.Pool[PrefixUnaryExpression]
+	propertyAccessExpressionPool        core.Pool[PropertyAccessExpression]
+	propertyAssignmentPool              core.Pool[PropertyAssignment]
+	propertySignatureDeclarationPool    core.Pool[PropertySignatureDeclaration]
+	returnStatementPool                 core.Pool[ReturnStatement]
+	stringLiteralPool                   core.Pool[StringLiteral]
+	tokenPool                           core.Pool[Token]
+	typeAliasDeclarationPool            core.Pool[TypeAliasDeclaration]
+	typeLiteralNodePool                 core.Pool[TypeLiteralNode]
+	typeOperatorNodePool                core.Pool[TypeOperatorNode]
+	typeParameterDeclarationPool        core.Pool[TypeParameterDeclaration]
+	typeReferenceNodePool               core.Pool[TypeReferenceNode]
+	unionTypeNodePool                   core.Pool[UnionTypeNode]
+	variableDeclarationListPool         core.Pool[VariableDeclarationList]
+	variableDeclarationPool             core.Pool[VariableDeclaration]
+	variableStatementPool               core.Pool[VariableStatement]
 
 	nodeCount int
 	textCount int
@@ -1026,6 +1027,8 @@ func (n *Node) Children() *NodeList {
 
 func (n *Node) ModuleSpecifier() *Expression {
 	switch n.Kind {
+	case KindImportMacroDeclaration:
+		return n.AsImportMacroDeclaration().ModuleSpecifier
 	case KindImportDeclaration, KindJSImportDeclaration:
 		return n.AsImportDeclaration().ModuleSpecifier
 	case KindExportDeclaration:
@@ -1272,6 +1275,10 @@ func (n *Node) AsArrowFunction() *ArrowFunction {
 
 func (n *Node) AsCallExpression() *CallExpression {
 	return n.data.(*CallExpression)
+}
+
+func (n *Node) AsCallFreestandingMacroExpression() *CallFreestandingMacroExpression {
+	return n.data.(*CallFreestandingMacroExpression)
 }
 
 func (n *Node) AsPropertyAccessExpression() *PropertyAccessExpression {
@@ -1528,6 +1535,10 @@ func (n *Node) AsJsxClosingFragment() *JsxClosingFragment {
 
 func (n *Node) AsImportDeclaration() *ImportDeclaration {
 	return n.data.(*ImportDeclaration)
+}
+
+func (n *Node) AsImportMacroDeclaration() *ImportMacroDeclaration {
+	return n.data.(*ImportMacroDeclaration)
 }
 
 func (n *Node) AsExternalModuleReference() *ExternalModuleReference {
@@ -2585,6 +2596,7 @@ func (node *compositeNodeBase) subtreeFactsWorker(self nodeData) SubtreeFacts {
 
 func (node *compositeNodeBase) computeSubtreeFacts() SubtreeFacts {
 	// This method must be implemented by the concrete node type.
+	fmt.Printf("ast/ast.go\n\n")
 	panic("not implemented")
 }
 
@@ -4832,8 +4844,26 @@ func (f *NodeFactory) newImportOrJSImportDeclaration(kind Kind, modifiers *Modif
 	return f.newNode(kind, data)
 }
 
+type ImportMacroDeclaration struct {
+	StatementBase
+	ModifiersBase
+	compositeNodeBase
+	ImportClause    *ImportClauseNode     // ImportClauseNode. Optional
+	ModuleSpecifier *Expression           // Expression
+	Attributes      *ImportAttributesNode // ImportAttributesNode. Optional
+}
+
 func (f *NodeFactory) NewImportDeclaration(modifiers *ModifierList, importClause *ImportClauseNode, moduleSpecifier *Expression, attributes *ImportAttributesNode) *Node {
 	return f.newImportOrJSImportDeclaration(KindImportDeclaration, modifiers, importClause, moduleSpecifier, attributes)
+}
+
+func (f *NodeFactory) NewImportMacroDeclaration(modifiers *ModifierList, importClause *ImportClauseNode, moduleSpecifier *Expression, attributes *ImportAttributesNode) *Node {
+	data := &ImportMacroDeclaration{}
+	data.modifiers = modifiers
+	data.ImportClause = importClause
+	data.ModuleSpecifier = moduleSpecifier
+	data.Attributes = attributes
+	return f.newNode(KindImportMacroDeclaration, data)
 }
 
 func (f *NodeFactory) NewJSImportDeclaration(modifiers *ModifierList, importClause *ImportClauseNode, moduleSpecifier *Expression, attributes *ImportAttributesNode) *Node {
@@ -6889,6 +6919,30 @@ func (node *CallExpression) propagateSubtreeFacts() SubtreeFacts {
 
 func IsCallExpression(node *Node) bool {
 	return node.Kind == KindCallExpression
+}
+
+// CallFreestandingMacroExpression
+
+type CallFreestandingMacroExpression struct {
+	ExpressionBase
+	compositeNodeBase
+	Expression           *Expression // Expression
+	ExclamationMarkToken *TokenNode  // TokenNode
+	Arguments            *NodeList   // NodeList[*Expression]
+}
+
+func (f *NodeFactory) NewCallFreestandingMacroExpression(expression *Expression, exclamationMarkToken *TokenNode, arguments *NodeList, flags NodeFlags) *Node {
+	data := f.callFreestandingMacroExpressionPool.New()
+	data.Expression = expression
+	data.ExclamationMarkToken = exclamationMarkToken
+	data.Arguments = arguments
+	node := f.newNode(KindCallFreestandingMacroExpression, data)
+	node.Flags |= flags & NodeFlagsOptionalChain
+	return node
+}
+
+func IsCallFreestandingMacroExpression(node *Node) bool {
+	return node.Kind == KindCallFreestandingMacroExpression
 }
 
 // NewExpression
@@ -10765,6 +10819,7 @@ type SourceFile struct {
 	Identifiers                 map[string]string
 	IdentifierCount             int
 	imports                     []*LiteralLikeNode // []LiteralLikeNode
+	macroImports                []*LiteralLikeNode // []LiteralLikeNode
 	ModuleAugmentations         []*ModuleName      // []ModuleName
 	AmbientModuleNames          []string
 	CommentDirectives           []CommentDirective
@@ -10786,6 +10841,7 @@ type SourceFile struct {
 	isBound                   atomic.Bool
 	bindOnce                  sync.Once
 	bindDiagnostics           []*Diagnostic
+	macroExpansionDiagnostics []*Diagnostic
 	BindSuggestionDiagnostics []*Diagnostic
 	EndFlowNode               *FlowNode
 	SymbolCount               int
@@ -10842,6 +10898,10 @@ func (node *SourceFile) Imports() []*LiteralLikeNode {
 	return node.imports
 }
 
+func (node *SourceFile) MacroImports() []*LiteralLikeNode {
+	return node.macroImports
+}
+
 func (node *SourceFile) Diagnostics() []*Diagnostic {
 	return node.diagnostics
 }
@@ -10872,6 +10932,14 @@ func (node *SourceFile) JSDocCache() map[*Node][]*Node {
 
 func (node *SourceFile) SetJSDocCache(cache map[*Node][]*Node) {
 	node.jsdocCache = cache
+}
+
+func (node *SourceFile) MacroExpansionDiagnostics() []*Diagnostic {
+	return node.macroExpansionDiagnostics
+}
+
+func (node *SourceFile) SetMacroExpansionDiagnostics(diags []*Diagnostic) {
+	node.macroExpansionDiagnostics = diags
 }
 
 func (node *SourceFile) BindDiagnostics() []*Diagnostic {

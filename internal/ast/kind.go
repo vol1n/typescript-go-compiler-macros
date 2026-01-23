@@ -182,6 +182,7 @@ const (
 	KindOverrideKeyword
 	KindOfKeyword
 	KindDeferKeyword // LastKeyword and LastToken and LastContextualKeyword
+	KindMacroKeyword
 	// Parse tree nodes
 	// Names
 	KindQualifiedName
@@ -237,6 +238,7 @@ const (
 	KindPropertyAccessExpression
 	KindElementAccessExpression
 	KindCallExpression
+	KindCallFreestandingMacroExpression
 	KindNewExpression
 	KindTaggedTemplateExpression
 	KindTypeAssertionExpression
@@ -298,6 +300,7 @@ const (
 	KindNamespaceExportDeclaration
 	KindImportEqualsDeclaration
 	KindImportDeclaration
+	KindImportMacroDeclaration
 	KindImportClause
 	KindNamespaceImport
 	KindNamedImports

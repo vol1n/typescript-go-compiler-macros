@@ -1,6 +1,7 @@
 package parser
 
 import (
+	// "fmt"
 	"strings"
 	"sync"
 
@@ -915,6 +916,7 @@ func (p *Parser) parseExpectedToken(kind ast.Kind) *ast.Node {
 
 func (p *Parser) parseOptionalToken(kind ast.Kind) *ast.Node {
 	if p.token == kind {
+
 		return p.parseTokenNode()
 	}
 	return nil
@@ -2115,6 +2117,7 @@ func (p *Parser) parseImportDeclarationOrImportEqualsDeclaration(pos int, hasJSD
 		identifier = p.parseIdentifier()
 	}
 	phaseModifier := ast.KindUnknown
+	isMacroImport := false
 	if identifier != nil && identifier.Text() == "type" &&
 		(p.token != ast.KindFromKeyword || p.isIdentifier() && p.lookAhead((*Parser).nextTokenIsFromKeywordOrEqualsToken)) &&
 		(p.isIdentifier() || p.tokenAfterImportDefinitelyProducesImportDeclaration()) {
@@ -2137,8 +2140,21 @@ func (p *Parser) parseImportDeclarationOrImportEqualsDeclaration(pos int, hasJSD
 				identifier = p.parseIdentifier()
 			}
 		}
+	} else if identifier != nil && identifier.Text() == "macro" &&
+		(p.token != ast.KindFromKeyword || p.isIdentifier() && p.lookAhead((*Parser).nextTokenIsFromKeywordOrEqualsToken)) &&
+		(p.isIdentifier() || p.tokenAfterImportDefinitelyProducesImportDeclaration()) {
+		isMacroImport = true
+		identifier = nil
+		if p.isIdentifier() {
+			identifier = p.parseIdentifier()
+		}
 	}
 	if identifier != nil && !p.tokenAfterImportedIdentifierDefinitelyProducesImportDeclaration() && phaseModifier != ast.KindDeferKeyword {
+		if isMacroImport {
+			// Assert that this is not an import =
+			// (not supported)
+			p.parseErrorAtCurrentToken(diagnostics.Unexpected_token)
+		}
 		importEquals := p.checkJSSyntax(p.parseImportEqualsDeclaration(pos, hasJSDoc, modifiers, identifier, phaseModifier == ast.KindTypeKeyword))
 		p.statementHasAwaitIdentifier = saveHasAwaitIdentifier // Import= declaration is always parsed in an Await context, no need to reparse
 		return importEquals
@@ -2148,7 +2164,12 @@ func (p *Parser) parseImportDeclarationOrImportEqualsDeclaration(pos int, hasJSD
 	moduleSpecifier := p.parseModuleSpecifier()
 	attributes := p.tryParseImportAttributes()
 	p.parseSemicolon()
-	result := p.finishNode(p.factory.NewImportDeclaration(modifiers, importClause, moduleSpecifier, attributes), pos)
+	var result *ast.Node
+	if isMacroImport {
+		result = p.finishNode(p.factory.NewImportMacroDeclaration(modifiers, importClause, moduleSpecifier, attributes), pos)
+	} else {
+		result = p.finishNode(p.factory.NewImportDeclaration(modifiers, importClause, moduleSpecifier, attributes), pos)
+	}
 	p.withJSDoc(result, hasJSDoc)
 	p.checkJSSyntax(result)
 	return result
@@ -5219,7 +5240,9 @@ func (p *Parser) parseMemberExpressionRest(pos int, expression *ast.Expression, 
 			continue
 		}
 		if questionDotToken == nil {
-			if p.token == ast.KindExclamationToken && !p.hasPrecedingLineBreak() {
+			// don't parse macro!(... as (non-null macro)()
+			// (look ahead of `!` for `(`)
+			if p.token == ast.KindExclamationToken && !p.hasPrecedingLineBreak() && !p.lookAhead((*Parser).nextTokenIsOpenParen) {
 				p.nextToken()
 				expression = p.checkJSSyntax(p.finishNode(p.factory.NewNonNullExpression(expression, ast.NodeFlagsNone), pos))
 				continue
@@ -5308,6 +5331,7 @@ func (p *Parser) parseCallExpressionRest(pos int, expression *ast.Expression) *a
 	for {
 		expression = p.parseMemberExpressionRest(pos, expression /*allowOptionalChain*/, true)
 		var typeArguments *ast.NodeList
+		exclamationMarkToken := p.parseOptionalToken(ast.KindExclamationToken)
 		questionDotToken := p.parseOptionalToken(ast.KindQuestionDotToken)
 		if questionDotToken != nil {
 			typeArguments = p.tryParseTypeArgumentsInExpression()
@@ -5325,6 +5349,12 @@ func (p *Parser) parseCallExpressionRest(pos int, expression *ast.Expression) *a
 			inner := expression
 			argumentList := p.parseArgumentList()
 			isOptionalChain := questionDotToken != nil || p.tryReparseOptionalChain(expression)
+			isFreestandingMacroCall := exclamationMarkToken != nil
+			if isFreestandingMacroCall {
+				expression = p.checkJSSyntax(p.finishNode(p.factory.NewCallFreestandingMacroExpression(expression, exclamationMarkToken, argumentList, ast.NodeFlagsNone), pos))
+				p.unparseExpressionWithTypeArguments(inner, typeArguments, expression)
+				continue
+			}
 			expression = p.checkJSSyntax(p.finishNode(p.factory.NewCallExpression(expression, questionDotToken, typeArguments, argumentList, core.IfElse(isOptionalChain, ast.NodeFlagsOptionalChain, ast.NodeFlagsNone)), pos))
 			p.unparseExpressionWithTypeArguments(inner, typeArguments, expression)
 			continue
@@ -5334,6 +5364,13 @@ func (p *Parser) parseCallExpressionRest(pos int, expression *ast.Expression) *a
 			p.parseErrorAtCurrentToken(diagnostics.Identifier_expected)
 			name := p.createMissingIdentifier()
 			expression = p.finishNode(p.factory.NewPropertyAccessExpression(expression, questionDotToken, name, ast.NodeFlagsOptionalChain), pos)
+		}
+		if exclamationMarkToken != nil {
+			// We parsed `!` but then failed to parse anything, so report a missing identifier here
+			// i just copied the above logic, not totally correct
+			p.parseErrorAtCurrentToken(diagnostics.Identifier_expected)
+			name := p.createMissingIdentifier()
+			expression = p.finishNode(p.factory.NewPropertyAccessExpression(expression, exclamationMarkToken, name, ast.NodeFlagsOptionalChain), pos)
 		}
 		break
 	}

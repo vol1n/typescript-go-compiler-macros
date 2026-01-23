@@ -78,6 +78,12 @@ func EmitFilesAndReportErrors(input EmitInput) (result CompileAndEmitResult) {
 		nil,
 		false,
 		func(ctx context.Context, file *ast.SourceFile) []*ast.Diagnostic {
+			macroExpandStart := input.Sys.Now()
+			diags := input.ProgramLike.GetMacroExpansionDiagnostics(ctx, file)
+			result.times.macroExpansionTime = input.Sys.Now().Sub(macroExpandStart)
+			return diags
+		},
+		func(ctx context.Context, file *ast.SourceFile) []*ast.Diagnostic {
 			// Options diagnostics include global diagnostics (even though we collect them separately),
 			// and global diagnostics create checkers, which then bind all of the files. Do this binding
 			// early so we can track the time.
@@ -93,7 +99,6 @@ func EmitFilesAndReportErrors(input EmitInput) (result CompileAndEmitResult) {
 			return diags
 		},
 	)
-
 	emitResult := &compiler.EmitResult{EmitSkipped: true, Diagnostics: []*ast.Diagnostic{}}
 	if !input.ProgramLike.Options().ListFilesOnly.IsTrue() {
 		emitStart := input.Sys.Now()

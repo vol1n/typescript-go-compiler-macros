@@ -76,6 +76,7 @@ var textToKeyword = map[string]ast.Kind{
 	"is":          ast.KindIsKeyword,
 	"keyof":       ast.KindKeyOfKeyword,
 	"let":         ast.KindLetKeyword,
+	"macro":       ast.KindMacroKeyword,
 	"module":      ast.KindModuleKeyword,
 	"namespace":   ast.KindNamespaceKeyword,
 	"never":       ast.KindNeverKeyword,

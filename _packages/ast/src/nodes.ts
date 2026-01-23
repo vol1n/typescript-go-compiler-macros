@@ -1418,6 +1418,28 @@ export interface CallExpression extends LeftHandSideExpression, Declaration {
     readonly arguments: NodeArray<Expression>;
 }
 
+/**
+ * A list of nodes used in macro calls. Unlike NodeArray, this uses a 'nodes' property
+ * to match the Go AST structure which uses NodeList.Nodes.
+ */
+export interface MacroNodeList<T extends Node = Node> {
+    readonly nodes: readonly T[];
+}
+
+/**
+ * A freestanding macro call expression of the form `macroName!(args)`.
+ * This is a Rust-style bang macro syntax extension.
+ */
+export interface CallFreestandingMacroExpression extends LeftHandSideExpression {
+    readonly kind: SyntaxKind.CallFreestandingMacroExpression;
+    /** The macro name identifier (e.g., "unwrap" in unwrap!(x)) */
+    readonly expression: Expression;
+    /** The "!" token */
+    readonly exclamationToken: ExclamationToken;
+    /** The macro arguments */
+    readonly arguments: MacroNodeList<Expression>;
+}
+
 export interface CallChain extends CallExpression {
     _optionalChainBrand: any;
 }

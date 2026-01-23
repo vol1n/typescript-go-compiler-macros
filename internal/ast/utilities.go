@@ -902,6 +902,10 @@ func SetImportsOfSourceFile(node *SourceFile, imports []*LiteralLikeNode) {
 	node.imports = imports
 }
 
+func SetMacroImportsOfSourceFile(node *SourceFile, imports []*LiteralLikeNode) {
+	node.macroImports = imports
+}
+
 // Walks up the parents of a node to find the ancestor that matches the callback
 func FindAncestor(node *Node, callback func(*Node) bool) *Node {
 	for node != nil {
@@ -1813,6 +1817,10 @@ func IsAnyImportOrReExport(node *Node) bool {
 	return IsAnyImportSyntax(node) || IsExportDeclaration(node)
 }
 
+func IsMacroImportSyntax(node *Node) bool {
+	return NodeKindIs(node, KindImportMacroDeclaration)
+}
+
 func IsAnyImportSyntax(node *Node) bool {
 	return NodeKindIs(node, KindImportDeclaration, KindJSImportDeclaration, KindImportEqualsDeclaration)
 }
@@ -1827,7 +1835,7 @@ func IsInJsonFile(node *Node) bool {
 
 func GetExternalModuleName(node *Node) *Expression {
 	switch node.Kind {
-	case KindImportDeclaration, KindJSImportDeclaration, KindExportDeclaration:
+	case KindImportDeclaration, KindJSImportDeclaration, KindExportDeclaration, KindImportMacroDeclaration:
 		return node.ModuleSpecifier()
 	case KindImportEqualsDeclaration:
 		if node.AsImportEqualsDeclaration().ModuleReference.Kind == KindExternalModuleReference {

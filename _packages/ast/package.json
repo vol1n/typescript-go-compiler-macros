@@ -35,5 +35,8 @@
             "@typescript/source": "./src/utils.ts",
             "default": "./dist/utils.js"
         }
+    },
+    "dependencies": {
+        "typescript": "^5.9.3"
     }
 }

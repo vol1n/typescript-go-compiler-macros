@@ -65,6 +65,7 @@ type CommandLineTesting interface {
 type CompileTimes struct {
 	ConfigTime         time.Duration
 	ParseTime          time.Duration
+	macroExpansionTime time.Duration
 	bindTime           time.Duration
 	checkTime          time.Duration
 	totalTime          time.Duration
